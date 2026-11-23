@@ -72,9 +72,11 @@ class RetoolingMasterDataController extends Controller
         }
 
 
+        // Dropdown di frontend memfilter dari daftar yang dimuat sekali.
+        // Jangan batasi hasil di sini karena Line setelah baris ke-50 tidak
+        // akan pernah tersedia untuk pencarian pengguna.
         $results =
             $query
-                ->limit(50)
                 ->get()
                 ->map(
                     fn (object $line): array => [
