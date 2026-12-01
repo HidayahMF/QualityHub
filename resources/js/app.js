@@ -2,6 +2,7 @@
 import { initializeCategoryComboboxes } from './category-combobox';
 import { initializeCategoryDocumentsModal } from './category-documents-modal';
 import { initializeSearchableFilters } from './searchable-filters';
+import { initializeScanDropdownViewportPortals } from './scan-dropdown-viewport';
 
 import Alpine from '@alpinejs/csp';
 
@@ -437,6 +438,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     initializeCategoryComboboxes();
     initializeCategoryDocumentsModal();
+    initializeScanDropdownViewportPortals();
     // Safe idempotent fallback for deferred/dynamically injected views.
     initializeSearchableFilters();
 

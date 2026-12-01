@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { calculateCategoryListboxGeometry } from '../../resources/js/category-combobox.js';
 import { calculateSearchablePopupGeometry } from '../../resources/js/searchable-filters.js';
+import { calculateScanDropdownPlacement } from '../../resources/js/scan-dropdown-viewport.js';
 
 const category = readFileSync(new URL('../../resources/js/category-combobox.js', import.meta.url), 'utf8');
 const search = readFileSync(new URL('../../resources/views/documents/index.blade.php', import.meta.url), 'utf8');
@@ -92,6 +93,84 @@ test('filter popup positions before scrolling to the highlighted option', () => 
     assert.match(open, /renderOptions\(false\);\s*positionPopup\(\);/);
     assert.match(source, /window\.visualViewport\?\.addEventListener\('resize', positionPopup\)/);
     assert.match(source, /popup\.getBoundingClientRect\(\)\.height/);
+});
+
+test('Scan/Capture dropdowns anchor to their input with real option height', () => {
+    const short = calculateScanDropdownPlacement(
+        { left: 600, top: 440, bottom: 486, width: 420 },
+        { width: 1366, height: 900 },
+        76,
+    );
+    assert.deepEqual(short, {
+        width: 420, left: 600, top: 492, maxHeight: 76, openAbove: false,
+    });
+
+    const long = calculateScanDropdownPlacement(
+        { left: 600, top: 640, bottom: 686, width: 420 },
+        { width: 1366, height: 768 },
+        760,
+    );
+    assert.deepEqual(long, {
+        width: 420, left: 600, top: 394, maxHeight: 240, openAbove: true,
+    });
+});
+
+test('Scan/Capture listboxes respect mobile keyboard and viewport edges', () => {
+    const keyboard = calculateScanDropdownPlacement(
+        { left: 12, top: 350, bottom: 398, width: 351 },
+        { width: 375, height: 400, offsetLeft: 0, offsetTop: 70 },
+        180,
+    );
+    assert.deepEqual(keyboard, {
+        width: 351, left: 12, top: 164, maxHeight: 180, openAbove: true,
+    });
+
+    const short = calculateScanDropdownPlacement(
+        { left: 12, top: 300, bottom: 350, width: 351 },
+        { width: 375, height: 400 },
+        30,
+    );
+    assert.deepEqual(short, {
+        width: 351, left: 12, top: 356, maxHeight: 30, openAbove: false,
+    });
+
+    const clamped = calculateScanDropdownPlacement(
+        { left: 320, top: 200, bottom: 250, width: 200 },
+        { width: 375, height: 600 },
+        90,
+    );
+    assert.equal(clamped.left, 167);
+    assert.equal(clamped.top, 256);
+});
+
+test('six Scan/Capture selectors share a portal while retaining native controls', () => {
+    const moduleText = readFileSync(
+        new URL('../../resources/js/scan-dropdown-viewport.js', import.meta.url),
+        'utf8',
+    );
+    const app = readFileSync(
+        new URL('../../resources/js/app.js', import.meta.url),
+        'utf8',
+    );
+
+    for (const [inputId, listboxId] of [
+        ['scan_type_search', 'scanTypeOptions'],
+        ['retoolingLineSearch', 'retoolingLineOptions'],
+        ['retoolingFromSearch', 'retoolingFromOptions'],
+        ['retoolingToSearch', 'retoolingToOptions'],
+        ['brakePartSearch', 'brakePartOptions'],
+        ['scan_time', 'retoolingTimeOptions'],
+    ]) {
+        assert.ok(moduleText.includes("'" + inputId + "'"));
+        assert.ok(moduleText.includes("'" + listboxId + "'"));
+        assert.ok(scan.includes('id="' + inputId + '"'));
+        assert.ok(scan.includes('id="' + listboxId + '"'));
+    }
+
+    assert.match(moduleText, /document\.body\.appendChild\(listbox\)/);
+    assert.match(moduleText, /MutationObserver\(queuePosition\)/);
+    assert.match(moduleText, /window\.visualViewport\?\.addEventListener\('resize', queuePosition\)/);
+    assert.match(app, /initializeScanDropdownViewportPortals\(\)/);
 });
 
 test('live document search can open upward and limits its rendered height', () => {
