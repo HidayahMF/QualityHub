@@ -89,9 +89,9 @@ test('filter popup positions before scrolling to the highlighted option', () => 
         'utf8',
     );
     const open = source.slice(source.indexOf('    function open() {'));
-    assert.match(open, /renderOptions\\(false\\);\\s*positionPopup\\(\\);/);
-    assert.match(source, /window\\.visualViewport\\?\\.addEventListener\\('resize', positionPopup\\)/);
-    assert.match(source, /popup\\.getBoundingClientRect\\(\\)\\.height/);
+    assert.match(open, /renderOptions\(false\);\s*positionPopup\(\);/);
+    assert.match(source, /window\.visualViewport\?\.addEventListener\('resize', positionPopup\)/);
+    assert.match(source, /popup\.getBoundingClientRect\(\)\.height/);
 });
 
 test('live document search can open upward and limits its rendered height', () => {
