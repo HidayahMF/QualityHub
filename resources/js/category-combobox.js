@@ -3,6 +3,30 @@ const normalize = (value) => String(value ?? '')
     .replace(/\s+/g, ' ')
     .trim();
 
+/**
+ * Place the category listbox immediately below its input on every viewport.
+ * The caller may scroll the form for room; this geometry never flips upward.
+ */
+export const calculateCategoryListboxGeometry = (rect, viewport) => {
+    const viewportWidth = Math.max(0, viewport.width);
+    const viewportHeight = Math.max(0, viewport.height);
+    const viewportLeft = viewport.offsetLeft ?? 0;
+    const viewportTop = viewport.offsetTop ?? 0;
+    const width = Math.max(0, Math.min(rect.width, viewportWidth - 24));
+    const left = Math.max(
+        viewportLeft + 12,
+        Math.min(rect.left, viewportLeft + viewportWidth - width - 12),
+    );
+    const roomBelow = Math.max(0, viewportTop + viewportHeight - rect.bottom - 12);
+
+    return {
+        width,
+        left,
+        top: rect.bottom + 6,
+        maxHeight: Math.max(0, Math.min(256, roomBelow - 8)),
+    };
+};
+
 const initializeCategoryCombobox = (root) => {
     const nativeWrapper = root.querySelector('[data-category-native]');
     const enhancedWrapper = root.querySelector('[data-category-enhanced]');
@@ -35,6 +59,18 @@ const initializeCategoryCombobox = (root) => {
     listbox.style.marginTop = '0';
     listbox.style.boxSizing = 'border-box';
 
+    const scrollForRoomBelow = () => {
+        const rect = search.getBoundingClientRect();
+        const visibleBottom = (window.visualViewport?.offsetTop ?? 0)
+            + (window.visualViewport?.height ?? window.innerHeight);
+
+        // Mobile keyboards and nested scroll containers can leave too little
+        // room beneath the input. Bring the field towards the screen center.
+        if (visibleBottom - rect.bottom < 120) {
+            search.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
+        }
+    };
+
     const positionListbox = () => {
         if (listbox.classList.contains('hidden')) return;
         if (!search.isConnected || !listbox.isConnected) {
@@ -43,28 +79,25 @@ const initializeCategoryCombobox = (root) => {
         }
 
         const rect = search.getBoundingClientRect();
-        const viewportWidth = window.innerWidth;
-        const viewportHeight = window.visualViewport?.height || window.innerHeight;
-        if (rect.bottom < 0 || rect.top > viewportHeight) {
+        const viewport = {
+            width: window.visualViewport?.width ?? window.innerWidth,
+            height: window.visualViewport?.height ?? window.innerHeight,
+            offsetLeft: window.visualViewport?.offsetLeft ?? 0,
+            offsetTop: window.visualViewport?.offsetTop ?? 0,
+        };
+
+        if (rect.bottom < viewport.offsetTop
+            || rect.top > viewport.offsetTop + viewport.height) {
             listbox.classList.add('hidden');
             search.setAttribute('aria-expanded', 'false');
             return;
         }
 
-        const width = Math.max(0, Math.min(rect.width, viewportWidth - 24));
-        const left = Math.max(12, Math.min(rect.left, viewportWidth - width - 12));
-        const below = Math.max(0, viewportHeight - rect.bottom - 12);
-        const above = Math.max(0, rect.top - 12);
-        const openAbove = below < 220 && above > below;
-        const available = openAbove ? above : below;
-        const height = Math.max(48, Math.min(256, available - 8));
-
-        listbox.style.width = width + 'px';
-        listbox.style.left = left + 'px';
-        listbox.style.maxHeight = height + 'px';
-        listbox.style.top = (openAbove
-            ? Math.max(8, rect.top - height - 6)
-            : Math.min(viewportHeight - 8, rect.bottom + 6)) + 'px';
+        const geometry = calculateCategoryListboxGeometry(rect, viewport);
+        listbox.style.width = geometry.width + 'px';
+        listbox.style.left = geometry.left + 'px';
+        listbox.style.maxHeight = geometry.maxHeight + 'px';
+        listbox.style.top = geometry.top + 'px';
     };
 
     const selectedLabel = () => {
@@ -81,8 +114,11 @@ const initializeCategoryCombobox = (root) => {
         listbox.classList.toggle('hidden', !open);
         search.setAttribute('aria-expanded', open ? 'true' : 'false');
 
-        if (open) positionListbox();
-        else {
+        if (open) {
+            scrollForRoomBelow();
+            positionListbox();
+            window.requestAnimationFrame(positionListbox);
+        } else {
             activeIndex = -1;
             search.removeAttribute('aria-activedescendant');
         }
@@ -349,7 +385,13 @@ const initializeCategoryCombobox = (root) => {
     // Reposition on viewport changes (including nested content scroll).
     window.addEventListener('resize', positionListbox);
     window.addEventListener('scroll', positionListbox, true);
-    window.visualViewport?.addEventListener('resize', positionListbox);
+    window.visualViewport?.addEventListener('scroll', positionListbox);
+    window.visualViewport?.addEventListener('resize', () => {
+        if (listbox.classList.contains('hidden')) return;
+        scrollForRoomBelow();
+        positionListbox();
+        window.requestAnimationFrame(positionListbox);
+    });
 };
 
 export const initializeCategoryComboboxes = () => {
