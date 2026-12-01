@@ -51,7 +51,9 @@ class ResponsiveOverlayUiTest extends TestCase
         $this->assertStringContainsString('document.body.appendChild(listbox)', $category);
         $this->assertStringContainsString('listbox.contains(event.target)', $category);
         $this->assertStringContainsString('positionListbox', $category);
-        $this->assertStringContainsString('openAbove', $category);
+        $this->assertStringContainsString('calculateCategoryListboxGeometry', $category);
+        $this->assertStringContainsString('scrollForRoomBelow', $category);
+        $this->assertStringNotContainsString('openAbove', $category);
 
         $this->assertStringContainsString('x-ref="liveSearchPanel"', $allDocuments);
         $this->assertStringContainsString('updateLiveSearchPosition()', $allDocuments);
