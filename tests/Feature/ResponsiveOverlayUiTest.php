@@ -60,4 +60,36 @@ class ResponsiveOverlayUiTest extends TestCase
         $this->assertStringContainsString('bottom-full mb-2', $allDocuments);
         $this->assertStringContainsString('overflow-y-auto overscroll-contain', $allDocuments);
     }
+
+    public function test_scan_document_dropdowns_are_portalled_without_touching_scan_form(): void
+    {
+        $js = file_get_contents(resource_path('js/scan-dropdown-viewport.js'));
+        $app = file_get_contents(resource_path('js/app.js'));
+        $scan = file_get_contents(resource_path('views/documents/scan.blade.php'));
+
+        $this->assertIsString($js);
+        $this->assertIsString($app);
+        $this->assertIsString($scan);
+
+        foreach ([
+            'scanTypeOptions',
+            'retoolingLineOptions',
+            'retoolingFromOptions',
+            'retoolingToOptions',
+            'brakePartOptions',
+            'retoolingTimeOptions',
+        ] as $listboxId) {
+            $this->assertStringContainsString('id="'.$listboxId.'"', $scan);
+            $this->assertStringContainsString("'".$listboxId."'", $js);
+        }
+
+        $this->assertStringContainsString('document.body.appendChild(listbox)', $js);
+        $this->assertStringContainsString('calculateScanDropdownPlacement', $js);
+        $this->assertStringContainsString('MutationObserver', $js);
+        $this->assertStringContainsString(
+            'initializeScanDropdownViewportPortals();',
+            $app
+        );
+    }
+
 }
