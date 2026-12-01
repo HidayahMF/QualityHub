@@ -8,13 +8,13 @@ const search = readFileSync(new URL('../../resources/views/documents/index.blade
 const scan = readFileSync(new URL('../../resources/views/documents/scan.blade.php', import.meta.url), 'utf8');
 
 test('category popup stays anchored below its input and outside clipping cards', () => {
-    assert.match(category, /document\\.body\\.appendChild\\(listbox\\)/);
-    assert.match(category, /listbox\\.style\\.position = 'fixed'/);
-    assert.match(category, /listbox\\.style\\.maxHeight = geometry\\.maxHeight \\+ 'px'/);
-    assert.match(category, /scrollForRoomBelow\\(\\)/);
+    assert.match(category, /document\.body\.appendChild\(listbox\)/);
+    assert.match(category, /listbox\.style\.position = 'fixed'/);
+    assert.match(category, /listbox\.style\.maxHeight = geometry\.maxHeight \+ 'px'/);
+    assert.match(category, /scrollForRoomBelow\(\)/);
     assert.doesNotMatch(category, /openAbove/);
-    assert.match(category, /!root\\.contains\\(event\\.target\\) && !listbox\\.contains\\(event\\.target\\)/);
-    assert.match(category, /window\\.addEventListener\\('scroll', positionListbox, true\\)/);
+    assert.match(category, /!root\.contains\(event\.target\) && !listbox\.contains\(event\.target\)/);
+    assert.match(category, /window\.addEventListener\('scroll', positionListbox, true\)/);
 });
 
 test('category listbox remains below the field on desktop and mobile', () => {
