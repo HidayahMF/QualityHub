@@ -24,6 +24,37 @@ function makeElement(tag, className, text) {
     return element;
 }
 
+/**
+ * Position the shared searchable filter popup against its ACTUAL rendered
+ * height. A short list should never float hundreds of pixels above its field.
+ */
+export function calculateSearchablePopupGeometry(rect, viewport, popupHeight) {
+    const viewportLeft = viewport.offsetLeft ?? 0;
+    const viewportTop = viewport.offsetTop ?? 0;
+    const width = Math.max(
+        0,
+        Math.min(Math.max(rect.width, 240), viewport.width - 24),
+    );
+    const left = Math.max(
+        viewportLeft + 12,
+        Math.min(rect.left, viewportLeft + viewport.width - width - 12),
+    );
+    const below = Math.max(0, viewportTop + viewport.height - rect.bottom - 12);
+    const above = Math.max(0, rect.top - viewportTop - 12);
+    const openAbove = below < popupHeight && above > below;
+    const room = openAbove ? above : below;
+    const maxHeight = Math.max(0, Math.min(340, room - 6));
+    const visibleHeight = Math.min(Math.max(0, popupHeight), maxHeight);
+
+    return {
+        width,
+        left,
+        top: openAbove ? rect.top - visibleHeight - 6 : rect.bottom + 6,
+        maxHeight,
+        openAbove,
+    };
+}
+
 function enhanceFilter(select) {
     if (select.dataset.qhSearchableReady === 'true' || select.multiple) return;
     select.dataset.qhSearchableReady = 'true';
@@ -104,7 +135,7 @@ function enhanceFilter(select) {
         target.scrollIntoView({ block: 'nearest' });
     };
 
-    const renderOptions = () => {
+    const renderOptions = (autoHighlight = true) => {
         const query = normalized(search.value);
         const matches = [];
         let totalMatches = 0;
@@ -156,30 +187,47 @@ function enhanceFilter(select) {
 
         const selectedIndex = visible.findIndex(x => x.option.value === select.value);
         activeIndex = -1;
-        if (visible.length) highlight(selectedIndex >= 0 ? selectedIndex : 0);
-        else search.removeAttribute('aria-activedescendant');
+        if (visible.length && autoHighlight) {
+            highlight(selectedIndex >= 0 ? selectedIndex : 0);
+        } else {
+            search.removeAttribute('aria-activedescendant');
+        }
     };
 
     const positionPopup = () => {
         if (popup.hidden) return;
-        const rect = trigger.getBoundingClientRect();
-        const availableWidth = Math.max(160, window.innerWidth - 24);
-        const width = Math.min(Math.max(rect.width, 240), availableWidth);
-        const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
-        const below = window.innerHeight - rect.bottom - 12;
-        const above = rect.top - 12;
-        const openAbove = below < 220 && above > below;
-        const room = Math.max(130, openAbove ? above : below);
-        const height = Math.min(340, room - 6);
-
-        popup.style.width = width + 'px';
-        popup.style.left = left + 'px';
-        popup.style.maxHeight = height + 'px';
-        if (openAbove) {
-            popup.style.top = Math.max(10, rect.top - height - 6) + 'px';
-        } else {
-            popup.style.top = Math.max(10, rect.bottom + 6) + 'px';
+        if (!trigger.isConnected || !popup.isConnected) {
+            close();
+            return;
         }
+
+        const rect = trigger.getBoundingClientRect();
+        const visualViewport = window.visualViewport;
+        const viewport = {
+            width: visualViewport?.width ?? window.innerWidth,
+            height: visualViewport?.height ?? window.innerHeight,
+            offsetLeft: visualViewport?.offsetLeft ?? 0,
+            offsetTop: visualViewport?.offsetTop ?? 0,
+        };
+
+        // Measure at the configured cap before choosing a direction; the
+        // actual popup may be much shorter than 340px with few choices.
+        popup.style.width = Math.max(
+            0,
+            Math.min(Math.max(rect.width, 240), viewport.width - 24),
+        ) + 'px';
+        popup.style.maxHeight = '340px';
+        const popupHeight = popup.getBoundingClientRect().height;
+        const placement = calculateSearchablePopupGeometry(
+            rect,
+            viewport,
+            popupHeight,
+        );
+
+        popup.style.width = placement.width + 'px';
+        popup.style.left = placement.left + 'px';
+        popup.style.top = placement.top + 'px';
+        popup.style.maxHeight = placement.maxHeight + 'px';
     };
 
     function close(restoreFocus = false) {
@@ -203,9 +251,14 @@ function enhanceFilter(select) {
         trigger.setAttribute('aria-expanded', 'true');
         search.setAttribute('aria-expanded', 'true');
         search.value = '';
-        renderOptions();
+        // First position the portal. Highlighting an unpositioned option
+        // would trigger scrollIntoView() near the top of the document.
+        renderOptions(false);
         positionPopup();
-        search.focus();
+        const selectedIndex = visible.findIndex(x => x.option.value === select.value);
+        if (visible.length) highlight(selectedIndex >= 0 ? selectedIndex : 0);
+        search.focus({ preventScroll: true });
+        window.requestAnimationFrame(positionPopup);
     }
 
     trigger.addEventListener('click', () => popup.hidden ? open() : close(true));
@@ -235,6 +288,10 @@ function enhanceFilter(select) {
     });
     window.addEventListener('resize', positionPopup);
     window.addEventListener('scroll', positionPopup, true);
+    // Mobile software keyboards change the visual viewport without
+    // necessarily firing a window resize or nested scroll event.
+    window.visualViewport?.addEventListener('resize', positionPopup);
+    window.visualViewport?.addEventListener('scroll', positionPopup);
     select.addEventListener('change', syncTrigger);
     select.addEventListener('input', syncTrigger);
 
