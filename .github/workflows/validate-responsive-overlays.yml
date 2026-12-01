@@ -6,6 +6,8 @@ on:
       - '.github/workflows/validate-responsive-overlays.yml'
       - 'resources/css/app.css'
       - 'resources/js/category-combobox.js'
+      - 'resources/js/scan-dropdown-viewport.js'
+      - 'resources/js/app.js'
       - 'resources/views/layouts/app.blade.php'
       - 'resources/views/components/modal.blade.php'
       - 'resources/views/components/confirmation-modal.blade.php'
@@ -41,6 +43,7 @@ jobs:
       - name: Check JavaScript and viewport regression signals
         run: |
           node --check resources/js/category-combobox.js
+          node --check resources/js/scan-dropdown-viewport.js
           node --test tests/js/responsive-viewport-ui.test.mjs
       - name: Compile frontend
         run: npm run build
