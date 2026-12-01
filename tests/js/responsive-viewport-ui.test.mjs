@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { calculateCategoryListboxGeometry } from '../../resources/js/category-combobox.js';
+import { calculateSearchablePopupGeometry } from '../../resources/js/searchable-filters.js';
 
 const category = readFileSync(new URL('../../resources/js/category-combobox.js', import.meta.url), 'utf8');
 const search = readFileSync(new URL('../../resources/views/documents/index.blade.php', import.meta.url), 'utf8');
@@ -40,6 +41,57 @@ test('category listbox remains below the field on desktop and mobile', () => {
     );
     assert.equal(keyboardViewport.top, 436);
     assert.equal(keyboardViewport.maxHeight, 50);
+});
+
+test('searchable filters anchor short popups to the field on desktop', () => {
+    const short = calculateSearchablePopupGeometry(
+        { left: 610, top: 580, bottom: 630, width: 310 },
+        { width: 1280, height: 780, offsetLeft: 0, offsetTop: 0 },
+        128,
+    );
+    assert.deepEqual(short, {
+        width: 310, left: 610, top: 636, maxHeight: 132, openAbove: false,
+    });
+
+    const long = calculateSearchablePopupGeometry(
+        { left: 610, top: 580, bottom: 630, width: 310 },
+        { width: 1280, height: 780, offsetLeft: 0, offsetTop: 0 },
+        340,
+    );
+    assert.deepEqual(long, {
+        width: 310, left: 610, top: 234, maxHeight: 340, openAbove: true,
+    });
+});
+
+test('searchable filter popup follows the visual viewport on mobile', () => {
+    const mobile = calculateSearchablePopupGeometry(
+        { left: 12, top: 350, bottom: 399, width: 351 },
+        { width: 375, height: 600, offsetLeft: 0, offsetTop: 0 },
+        190,
+    );
+    assert.deepEqual(mobile, {
+        width: 351, left: 12, top: 154, maxHeight: 332, openAbove: true,
+    });
+
+    const keyboard = calculateSearchablePopupGeometry(
+        { left: 12, top: 360, bottom: 408, width: 351 },
+        { width: 375, height: 400, offsetLeft: 0, offsetTop: 100 },
+        190,
+    );
+    assert.deepEqual(keyboard, {
+        width: 351, left: 12, top: 164, maxHeight: 242, openAbove: true,
+    });
+});
+
+test('filter popup positions before scrolling to the highlighted option', () => {
+    const source = readFileSync(
+        new URL('../../resources/js/searchable-filters.js', import.meta.url),
+        'utf8',
+    );
+    const open = source.slice(source.indexOf('    function open() {'));
+    assert.match(open, /renderOptions\\(false\\);\\s*positionPopup\\(\\);/);
+    assert.match(source, /window\\.visualViewport\\?\\.addEventListener\\('resize', positionPopup\\)/);
+    assert.match(source, /popup\\.getBoundingClientRect\\(\\)\\.height/);
 });
 
 test('live document search can open upward and limits its rendered height', () => {
